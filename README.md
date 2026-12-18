@@ -358,7 +358,7 @@ IOServiceMatching("IOBlockStorageDevice")
 
 | 分组 | 字段 | 来源 | 本机实测 |
 |---|---|---|---|
-| 身份 | 固件版本 | `FW_REVISION` | 3975.40. / 2B2QKXG7 |
+| 身份 | 固件版本 | `FW_REVISION` | 3975.40. / 2B2Q**** |
 | 身份 | NVMe 版本 | 父节点 `NVMe Revision Supported` | 1.10 / 2.00 |
 | 身份 | 接口 / 位置 | `Physical Interconnect (Location)` | Apple Fabric 内置 / PCI-Express 外置 |
 | 身份 | 主控厂商 | `PCI_VID:PCI_SSVID` | 106B:106B / 144D:144D |
