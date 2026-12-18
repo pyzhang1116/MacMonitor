@@ -27,7 +27,8 @@ if [ -d .git ]; then
   git tag -f "v$VER" >/dev/null 2>&1 || true
   # 有远端就推上去（本机裸仓库 / 以后换成 GitHub、Gitee 都通用）
   if git remote get-url origin >/dev/null 2>&1; then
-    git push -q origin HEAD --tags >/dev/null 2>&1 || echo "（远端推送失败，检查 git remote 与网络）"
+    git push -q origin HEAD >/dev/null 2>&1 || echo "（分支推送失败，检查 git remote 与网络）"
+    git push -q -f origin --tags >/dev/null 2>&1 || true   # 版本号复用同名 tag，需要 -f
   fi
 fi
 
