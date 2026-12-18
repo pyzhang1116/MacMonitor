@@ -13,6 +13,12 @@ final class MonitorModel: ObservableObject {
     @Published private(set) var displayVolume: Int?
     /// 显示器亮度（DDC luminance），读不到为 nil
     @Published private(set) var displayBrightness: Int?
+    /// F10/F11/F12 是否接管显示器音量
+    @Published var mediaKeysOn: Bool = UserDefaults.standard.bool(forKey: "mediaKeys.on") {
+        didSet { UserDefaults.standard.set(mediaKeysOn, forKey: "mediaKeys.on"); applyMediaKeys() }
+    }
+    private let mediaKeys = MediaKeys()
+    private var preMuteVolume: Int = 40
     private var volumeTask: DispatchWorkItem?
     private var brightTask: DispatchWorkItem?
     private var volumeTimer: Timer?
@@ -56,6 +62,7 @@ final class MonitorModel: ObservableObject {
         if let interval { self.interval = interval }
         scanStorage()
         refreshDisplayVolume()
+        applyMediaKeys()
         volumeTimer?.invalidate()
         let vt = Timer(timeInterval: 15, repeats: true) { [weak self] _ in
             Task { @MainActor in self?.refreshDisplayVolume() }
@@ -83,6 +90,7 @@ final class MonitorModel: ObservableObject {
     }
 
     func tick() {
+        recheckMediaKeys()
         guard !collecting else { return }
         collecting = true
         DispatchQueue.global(qos: .utility).async { [collector] in
@@ -239,6 +247,43 @@ final class MonitorModel: ObservableObject {
         let task = DispatchWorkItem { DisplayVolume.write(value) }
         volumeTask = task
         DispatchQueue.global(qos: .userInitiated).asyncAfter(deadline: .now() + 0.15, execute: task)
+    }
+
+    // MARK: F10/F11/F12 → 显示器音量
+
+    func applyMediaKeys(promptIfNeeded: Bool = true) {
+        if mediaKeysOn {
+            mediaKeys.onKey = { [weak self] code in
+                DispatchQueue.main.async { self?.handleMediaKey(code) }
+            }
+            if !mediaKeys.start(), promptIfNeeded {
+                MediaKeys.requestTrust()   // 只在用户主动打开开关时弹一次
+            }
+        } else {
+            mediaKeys.stop()
+        }
+    }
+
+    /// 授权是用户去系统设置点的，点完这里几秒内自动接上
+    func recheckMediaKeys() {
+        guard mediaKeysOn, !mediaKeys.running else { return }
+        applyMediaKeys(promptIfNeeded: false)
+    }
+
+    private func handleMediaKey(_ code: Int32) {
+        let cur = displayVolume ?? (DisplayVolume.read() ?? 50)
+        switch code {
+        case MediaKeys.soundUp:
+            if cur > 0 { preMuteVolume = cur }
+            setDisplayVolume(min(100, cur + 6))
+        case MediaKeys.soundDown:
+            if cur > 0 { preMuteVolume = cur }
+            setDisplayVolume(max(0, cur - 6))
+        case MediaKeys.mute:
+            if cur > 0 { preMuteVolume = cur; setDisplayVolume(0) }
+            else { setDisplayVolume(max(1, preMuteVolume)) }
+        default: break
+        }
     }
 
     // MARK: 外设电量趋势（判断有没有在充）

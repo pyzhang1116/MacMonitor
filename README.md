@@ -535,3 +535,17 @@ git checkout -b fix-040 main # 想继续改就开分支
 
 前三项是系统级配置，换机后重跑一次 App 的「开机启动」开关和功耗/ SMART 授权就会重建，不必手工搬。
 建议再加一层离机备份：Time Machine 勾上这个目录 + `backups/` 定期拖进网盘/移动硬盘。
+
+## 4.3（2026-12-18）F10 / F11 / F12 调显示器音量
+
+巨硬的音量键对这台屏本来是空转（`output volume: missing value`）。4.3 用 CGEventTap 截 F10/F11/F12
+（NX_KEYTYPE_MUTE / SOUND_DOWN / SOUND_UP），改成写 DDC 音量：
+
+- 音量 ±6%，静音键在「0 ↔ 上次音量」之间切
+- 事件被吞掉，所以不会再弹系统那个无效的音量 HUD
+- 开关在「显示器」卡里，状态实时显示「已接管」或「去授权辅助功能」
+- **需要「辅助功能」权限**（全局键盘拦截绕不过 TCC）：系统设置 → 隐私与安全性 → 辅助功能 → 打开 MacMonitor
+- 授权后不用重启 App：每 3 秒自检一次，接上了就自动生效
+- 排查日志：`~/Library/Application Support/MacMonitor/mediakeys.log`（`tap 启动 trusted=true` 才算成功）
+
+未授权时日志会写 `tapCreate 失败 trusted=false`，这是 TCC 拦截，不是代码 bug。

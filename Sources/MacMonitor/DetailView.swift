@@ -261,6 +261,33 @@ struct DetailView: View {
                     .font(.system(size: 9))
                     .foregroundStyle(.tertiary)
                     .padding(.leading, 20)
+
+                HStack(spacing: 6) {
+                    Toggle("F10 / F11 / F12 调显示器音量", isOn: Binding(get: { model.mediaKeysOn },
+                                                                  set: { model.mediaKeysOn = $0 }))
+                        .toggleStyle(.switch)
+                        .controlSize(.mini)
+                        .font(.system(size: 10))
+                    Spacer(minLength: 0)
+                    if model.mediaKeysOn {
+                        if MediaKeys.trusted {
+                            Text("已接管 · 静音/减/加 6%")
+                                .font(.system(size: 9))
+                                .foregroundStyle(.green)
+                        } else {
+                            Button("去授权辅助功能") {
+                                NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")!)
+                            }
+                            .buttonStyle(.link)
+                            .font(.system(size: 9))
+                        }
+                    } else {
+                        Text("默认由系统处理（对这台屏无效）")
+                            .font(.system(size: 9))
+                            .foregroundStyle(.tertiary)
+                    }
+                }
+                .padding(.leading, 20)
             }
         }
     }
