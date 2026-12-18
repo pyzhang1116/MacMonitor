@@ -25,11 +25,15 @@ if [ -d .git ]; then
   git add -A >/dev/null 2>&1 || true
   git commit -m "backup v$VER $STAMP" >/dev/null 2>&1 || true
   git tag -f "v$VER" >/dev/null 2>&1 || true
-  # 有远端就推上去（本机裸仓库 / 以后换成 GitHub、Gitee 都通用）
-  if git remote get-url origin >/dev/null 2>&1; then
-    git push -q origin HEAD >/dev/null 2>&1 || echo "（分支推送失败，检查 git remote 与网络）"
-    git push -q -f origin --tags >/dev/null 2>&1 || true   # 版本号复用同名 tag，需要 -f
-  fi
+  # 逐个远端推：origin=本机裸仓库，github=GitHub（国内网络易断，最多重试 5 次）
+  for R in $(git remote); do
+    for i in 1 2 3 4 5; do
+      git push -q "$R" HEAD >/dev/null 2>&1 && break
+      [ "$i" = "5" ] && echo "（推 $R 失败：检查网络/凭证）"
+      sleep 3
+    done
+    git push -q -f "$R" --tags >/dev/null 2>&1 || true   # 同名 tag 要 -f
+  done
 fi
 
 mkdir -p backups
