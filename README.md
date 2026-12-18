@@ -573,3 +573,39 @@ git checkout -b fix-040 main # 想继续改就开分支
 
 **权限归因的坑**：从终端/脚本用 `open -a` 启动时，TCC 把授权算在父进程头上，`AXIsProcessTrusted()` 仍是 false；
 只有直接执行 `MacMonitor.app/Contents/MacOS/MacMonitor`、或由 Finder / 开机启动（launchd）拉起才是 true。
+
+## 4.5（2026-12-18）蓝牙遥控器电量（BLE GATT）
+
+**问题**：小米蓝牙语音遥控器（MIOM RC001，`e8-55-40-e1-40-91`）连得上、按键能用，但 App 里看不到电量。
+
+**原因**：`HIDReader` 走的是 `ioreg -k BatteryPercent`，这个键只有走 AppleHS 的键盘/鼠标才有；
+这台遥控器在 ioreg 里是个 `IOHIDUserDevice`（`Transport=Bluetooth Low Energy`、`ModelNumber=RC001`），
+**完全没有 `BatteryPercent` 字段**，所以再怎么扫也扫不出来。
+
+**4.5 改法**：新增 `BLEBattery.swift`，走 CoreBluetooth GATT：
+
+1. `retrieveConnectedPeripherals(withServices: [0x180F, 0x1812])` 拿到**系统已连着**的外设
+   （不用重新配对，也不抢 HID 连接）
+2. `discoverServices([0x180F])` → `discoverCharacteristics([0x2A19])` → `readValue`
+3. 读到后按 60 s 刷新一次，结果并进「蓝牙设备」卡，标 `🔋 电池供电 · BLE 0x180F`
+4. 首次运行会弹「MacMonitor 想使用蓝牙」，**必须允许**；拒绝后 `central state=3`，只会显示不出电量
+
+踩过的两个坑：
+
+| 坑 | 现象 | 解法 |
+|---|---|---|
+| 没强引用 `CBPeripheral` | `connect()` 后既没 `didConnect` 也没 `didFailToConnect`，日志直接断在那 | 存进 `kept: [CBPeripheral]`，ARC 一放连接就断 |
+| `retrieveConnectedPeripherals` 返回的 `state` 是 `.disconnected` | 以为已经连着，只调 `discoverServices`，永远等不到回调 | 按 `state` 分支：连着就 discover，没连先 `connect` |
+
+日志：`~/Library/Application Support/MacMonitor/ble.log`，正常长这样
+
+```
+central state=5
+已连接外设 1 个：小米蓝牙语音遥控器
+小米蓝牙语音遥控器 状态=0（2=已连接）
+连上 小米蓝牙语音遥控器
+小米蓝牙语音遥控器 服务：180F
+小米蓝牙语音遥控器 电量 33%
+```
+
+**限制**：遥控器不上报充电状态，所以只能显示电量；设备断开时 `percents` 会被清掉，卡片回到只剩键盘。

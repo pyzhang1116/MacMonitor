@@ -942,6 +942,8 @@ struct DetailView: View {
     /// 插线时 Transport=USB、BatteryStatusFlags=65；拔线后 Transport=Bluetooth、flags=0。
     /// macOS 没有公开的 “charging” 位，所以用「有线 / flags≠0 / 电量趋势」三个线索推断。
     private func chargeBadge(_ d: HIDDevice) -> (String, Color) {
+        // 遥控器只能从 BLE GATT 读电量，充电状态它不上报
+        if d.category == "Remote" { return ("🔋 电池供电 · BLE 0x180F", .secondary) }
         let wired = d.transport.lowercased() == "usb"
         let hasExternalPower = d.statusFlags != 0
         if wired || hasExternalPower {
@@ -980,9 +982,11 @@ struct DetailView: View {
                                 Text(chargeBadge(d).0)
                                     .font(.system(size: 9))
                                     .foregroundStyle(chargeBadge(d).1)
-                                Text("flags \(d.statusFlags)")
-                                    .font(.system(size: 8))
-                                    .foregroundStyle(.tertiary)
+                                if d.category != "Remote" {
+                                    Text("flags \(d.statusFlags)")
+                                        .font(.system(size: 8))
+                                        .foregroundStyle(.tertiary)
+                                }
                                 if let stable = model.batteryStableFor(d.id), stable > 90 {
                                     Text("· 已 \(stableText(stable)) 未变")
                                         .font(.system(size: 8))

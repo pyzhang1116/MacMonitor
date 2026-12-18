@@ -68,6 +68,7 @@ enum HIDReader: Sendable {
         case "Keyboard": return "蓝牙键盘"
         case "Mouse": return "蓝牙鼠标"
         case "Trackpad": return "触控板"
+        case "Remote": return "蓝牙遥控器"
         default: return "蓝牙外设"
         }
     }
@@ -77,6 +78,7 @@ enum HIDReader: Sendable {
         case "Keyboard": return "keyboard"
         case "Mouse": return "computermouse"
         case "Trackpad": return "rectangle.and.hand.point.up.left"
+        case "Remote": return "appletvremote.gen1"
         default: return "gamecontroller"
         }
     }
@@ -86,6 +88,7 @@ enum HIDReader: Sendable {
         case "Keyboard": return "⌨️"
         case "Mouse": return "🖱️"
         case "Trackpad": return "🖐️"
+        case "Remote": return "🎛️"
         default: return "🔋"
         }
     }

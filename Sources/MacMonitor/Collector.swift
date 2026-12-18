@@ -73,7 +73,7 @@ final class Collector: @unchecked Sendable {
             return Snapshot(sample: sample,
                             disks: disks,
                             volumes: VolumeReader.volumes(),
-                            devices: HIDReader.read(),
+                            devices: HIDReader.read() + BLEBattery.shared.snapshot(),
                             coreLoads: cpuUsage.perCore,
                             boardTemp: sensor.board,
                             memory: mem,

@@ -43,6 +43,7 @@ final class MonitorModel: ObservableObject {
     private let collector = Collector()
     private let logger = HistoryLogger()
     private var timer: Timer?
+    private var bleLastRefresh: TimeInterval = 0
     private var lastForEnergy: MetricSample?
     @Published private(set) var interval: TimeInterval = 3
 
@@ -91,6 +92,11 @@ final class MonitorModel: ObservableObject {
 
     func tick() {
         recheckMediaKeys()
+        // 蓝牙外设（遥控器等）电量：首轮立刻扫，之后每 60 s 一次
+        if bleLastRefresh == 0 || Date().timeIntervalSince1970 - bleLastRefresh > 60 {
+            bleLastRefresh = Date().timeIntervalSince1970
+            BLEBattery.shared.refresh()
+        }
         guard !collecting else { return }
         collecting = true
         DispatchQueue.global(qos: .utility).async { [collector] in
