@@ -25,6 +25,10 @@ if [ -d .git ]; then
   git add -A >/dev/null 2>&1 || true
   git commit -m "backup v$VER $STAMP" >/dev/null 2>&1 || true
   git tag -f "v$VER" >/dev/null 2>&1 || true
+  # 有远端就推上去（本机裸仓库 / 以后换成 GitHub、Gitee 都通用）
+  if git remote get-url origin >/dev/null 2>&1; then
+    git push -q origin HEAD --tags >/dev/null 2>&1 || echo "（远端推送失败，检查 git remote 与网络）"
+  fi
 fi
 
 mkdir -p backups
