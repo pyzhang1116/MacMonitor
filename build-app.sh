@@ -35,7 +35,7 @@ cat > "$APP/Contents/Info.plist" <<'PLIST'
   <key>CFBundleIconFile</key><string>AppIcon</string>
   <key>CFBundleIdentifier</key><string>local.macmonitor.app</string>
   <key>CFBundleVersion</key><string>2</string>
-  <key>CFBundleShortVersionString</key><string>4.3</string>
+  <key>CFBundleShortVersionString</key><string>4.4</string>
   <key>CFBundleExecutable</key><string>MacMonitor</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>LSUIElement</key><true/>
@@ -48,7 +48,13 @@ cat > "$APP/Contents/Info.plist" <<'PLIST'
 PLIST
 
 echo "==> ad-hoc 签名"
-codesign --force --deep --sign - "$APP" 2>/dev/null || codesign --force --sign - "$APP"
+# 固定签名身份：这样每次重建后「辅助功能」授权不会失效（adhoc 会每次都变）
+IDENTITY="MacMonitor Dev"
+if security find-identity -v -p codesigning 2>/dev/null | grep -q "$IDENTITY"; then
+  codesign --force --deep --sign "$IDENTITY" "$APP" 2>/dev/null || codesign --force --sign "$IDENTITY" "$APP"
+else
+  codesign --force --deep --sign - "$APP" 2>/dev/null || codesign --force --sign - "$APP"
+fi
 
 echo "==> 完成：$(pwd)/$APP"
 du -sh "$APP"

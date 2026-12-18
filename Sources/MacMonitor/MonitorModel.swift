@@ -266,8 +266,12 @@ final class MonitorModel: ObservableObject {
 
     /// 授权是用户去系统设置点的，点完这里几秒内自动接上
     func recheckMediaKeys() {
-        guard mediaKeysOn, !mediaKeys.running else { return }
-        applyMediaKeys(promptIfNeeded: false)
+        guard mediaKeysOn else { return }
+        if mediaKeys.running {
+            mediaKeys.ensureEnabled()
+        } else {
+            applyMediaKeys(promptIfNeeded: false)
+        }
     }
 
     private func handleMediaKey(_ code: Int32) {

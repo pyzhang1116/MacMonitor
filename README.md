@@ -549,3 +549,27 @@ git checkout -b fix-040 main # 想继续改就开分支
 - 排查日志：`~/Library/Application Support/MacMonitor/mediakeys.log`（`tap 启动 trusted=true` 才算成功）
 
 未授权时日志会写 `tapCreate 失败 trusted=false`，这是 TCC 拦截，不是代码 bug。
+
+## 4.4（2026-12-18）F10/F11/F12 稳定性修复
+
+4.3 实测「按第一下有效，之后全哑」。定位到两个坑，4.4 都修了：
+
+| 问题 | 原因 | 4.4 改法 |
+|---|---|---|
+| 日志写在 tap 回调里 | 回调做同步文件 I/O，一旦超时就 `tapDisabledByTimeout`，macOS 静默关掉 tap | 回调只把行塞内存队列，主线程定时落盘 |
+| tap 被关掉后没人管 | 仅在收到 disable 事件时重开，事件丢了就永久哑 | 执行循环每 3 s `ensureEnabled()`，用 `CGEvent.tapIsEnabled` 判断，被关过会写一条 `tap 曾被关掉，已重新启用` |
+
+另外：
+
+- 只吞「按下」（flags `0x0A00`），抬起事件原样放行，避免坏掉系统状态机
+- 非音量类的 `sysdef` 事件也会写日志（`其它 sysdef code=…`），方便判断键到底有没有被 tap 看到
+- tap 从 `.cghidEventTap` 换成 `.cgSessionEventTap`（同样是 head insert，媒体键走 session 层更稳）
+
+**怎么判断是否生效**：按一下 F12，看 `~/Library/Application Support/MacMonitor/mediakeys.log`：
+
+- 有 `按键 code=0 down=true flags=0xa00` + `→ 交给 DDC code=0` → tap 收得到，音量应该 +6
+- 只有 `其它 sysdef code=…` → 收到了但键值不是音量键（键盘功能键设置问题）
+- 什么都没有 → tap 没收到真实按键（还是权限或 tap 被别的 App 抢先消费）
+
+**权限归因的坑**：从终端/脚本用 `open -a` 启动时，TCC 把授权算在父进程头上，`AXIsProcessTrusted()` 仍是 false；
+只有直接执行 `MacMonitor.app/Contents/MacOS/MacMonitor`、或由 Finder / 开机启动（launchd）拉起才是 true。
