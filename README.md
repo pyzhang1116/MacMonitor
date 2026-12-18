@@ -491,3 +491,47 @@ cd MacMonitor
 
 实测（v4.2，点标题行而不是只点箭头也能切）：CPU 卡收起后只剩一行标题，下方卡片整体上移，无重影；
 再点一次展开，内容原样回来；音量/亮度滑块同时保持可用（点音量滑条 100 → 50，`m1ddc get volume` 读回 50）。
+
+
+## 备份与迭代（git + 一键快照）
+
+这个项目现在是 git 仓库，版本基线 `v4.2`（提交 `6691b22`，40 个跟踪文件）。仓库只放源码和文档，
+`.build/`、`MacMonitor.app/`、`*.zip` 都在 `.gitignore` 里，不污染历史。
+
+日常循环：
+
+```bash
+cd ~/Doubao/chats/2026-12-17/new-chat/MacMonitor
+# 1. 改代码（Sources/...），改版本号
+sed -i '' 's/<string>4.2<\/string>/<string>4.3<\/string>/' build-app.sh
+# 2. 构建 + 重启
+./build-app.sh && for p in $(pgrep -f "MacMonitor.app/Contents/MacOS/MacMonitor"); do kill -9 $p; done; open -a "$PWD/MacMonitor.app"
+# 3. 备份（自动 git commit + tag + 打 zip 到 backups/，只留最近 10 个）
+./backup.sh
+```
+
+回滚：
+
+```bash
+git log --oneline            # 看历史
+git checkout v4.2 -- Sources # 只把源码退到 v4.2
+git checkout v4.2            # 整体切到 v4.2（detached HEAD，改完记得开分支）
+git checkout -b fix-040 main # 想继续改就开分支
+```
+
+`backups/MacMonitor-4.2-20261218-2023.zip` 里是：`Sources/` `Tools/` `Resources/` `Package.swift`
+`build-app.sh` `README.md` `MacMonitor.app` `meta/prefs.plist`（全部 UserDefaults 开关与折叠状态）
+`meta/data/`（battery.jsonl、storage.json）。`history-*.jsonl` 每天几十 MB，故意不塞进备份。
+
+**仓库之外还要一起备份的东西**（换机或重装才有用）：
+
+| 路径 | 作用 |
+|---|---|
+| `~/Library/Preferences/local.macmonitor.app.plist` | 采样间隔、显示器功耗档位、各卡折叠状态 |
+| `~/Library/LaunchAgents/local.macmonitor.app.plist` | 开机启动 |
+| `/Library/LaunchDaemons/local.macmonitor.powermetrics.plist` | CPU/GPU 功耗采样（root 守护） |
+| `/Library/LaunchDaemons/local.macmonitor.smart.plist` | SMART 读取（root 守护） |
+| `~/Library/Application Support/MacMonitor/` | 历史曲线、电量日志、存储统计缓存 |
+
+前三项是系统级配置，换机后重跑一次 App 的「开机启动」开关和功耗/ SMART 授权就会重建，不必手工搬。
+建议再加一层离机备份：Time Machine 勾上这个目录 + `backups/` 定期拖进网盘/移动硬盘。
