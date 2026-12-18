@@ -14,7 +14,11 @@ cp -R Sources Tools Resources Package.swift build-app.sh README.md "$STAGE/$NAME
 [ -d MacMonitor.app ] && cp -R MacMonitor.app "$STAGE/$NAME/"
 mkdir -p "$STAGE/$NAME/meta"
 defaults export local.macmonitor.app "$STAGE/$NAME/meta/prefs.plist" 2>/dev/null || true
-[ -d "$DATA" ] && cp -R "$DATA" "$STAGE/$NAME/meta/data" || true
+# 数据目录：只备份配置和小文件，history-*.jsonl 每天几十 MB，不塞进备份
+if [ -d "$DATA" ]; then
+  mkdir -p "$STAGE/$NAME/meta/data"
+  rsync -a --exclude 'history-*.jsonl' "$DATA/" "$STAGE/$NAME/meta/data/" 2>/dev/null || true
+fi
 
 # git：有仓库就记录一次
 if [ -d .git ]; then
