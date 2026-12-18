@@ -1,0 +1,33 @@
+#!/bin/bash
+# 一键备份 + 打标签：源码、构建好的 App、配置与历史数据，打成带版本和时间的 zip
+set -euo pipefail
+cd "$(dirname "$0")"
+
+VER=$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "MacMonitor.app/Contents/Info.plist" 2>/dev/null || echo "0.0")
+STAMP=$(date +%Y%m%d-%H%M)
+NAME="MacMonitor-${VER}-${STAMP}"
+STAGE="/tmp/bk_$$"
+DATA="$HOME/Library/Application Support/MacMonitor"
+
+rm -rf "$STAGE"; mkdir -p "$STAGE/$NAME"
+cp -R Sources Tools Resources Package.swift build-app.sh README.md "$STAGE/$NAME/"
+[ -d MacMonitor.app ] && cp -R MacMonitor.app "$STAGE/$NAME/"
+mkdir -p "$STAGE/$NAME/meta"
+defaults export local.macmonitor.app "$STAGE/$NAME/meta/prefs.plist" 2>/dev/null || true
+[ -d "$DATA" ] && cp -R "$DATA" "$STAGE/$NAME/meta/data" || true
+
+# git：有仓库就记录一次
+if [ -d .git ]; then
+  git add -A >/dev/null 2>&1 || true
+  git commit -m "backup v$VER $STAMP" >/dev/null 2>&1 || true
+  git tag -f "v$VER" >/dev/null 2>&1 || true
+fi
+
+mkdir -p backups
+ditto -c -k --sequesterRsrc --keepParent "$STAGE/$NAME" "backups/$NAME.zip"
+rm -rf "$STAGE"
+
+# 只留最近 10 个自动备份
+ls -t backups/MacMonitor-*.zip 2>/dev/null | tail -n +11 | xargs -I{} rm -f {}
+echo "已备份：backups/$NAME.zip（git: $(git rev-parse --short HEAD 2>/dev/null || echo '无仓库')）"
+ls -lh "backups/$NAME.zip"

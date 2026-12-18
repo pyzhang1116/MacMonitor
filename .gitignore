@@ -1,0 +1,10 @@
+# 构建产物
+.build/
+MacMonitor.app/
+*.dSYM/
+
+# 打包出来的分发包（体积大，单独放 backups/ 或网盘）
+*.zip
+
+# 系统垃圾
+.DS_Store
