@@ -943,7 +943,9 @@ struct DetailView: View {
     /// macOS 没有公开的 “charging” 位，所以用「有线 / flags≠0 / 电量趋势」三个线索推断。
     private func chargeBadge(_ d: HIDDevice) -> (String, Color) {
         // 遥控器只能从 BLE GATT 读电量，充电状态它不上报
-        if d.category == "Remote" { return ("🔋 电池供电 · BLE 0x180F", .secondary) }
+        if d.category == "Remote" && d.percent != nil { return ("🔋 电池供电 · BLE 0x180F", .secondary) }
+        // 经典蓝牙（老耳机、BT 鼠标）协议里没有 battery 特征，只能诚实标注
+        if d.percent == nil { return ("未上报电量 · 经典蓝牙无 Battery 特征", .secondary) }
         let wired = d.transport.lowercased() == "usb"
         let hasExternalPower = d.statusFlags != 0
         if wired || hasExternalPower {

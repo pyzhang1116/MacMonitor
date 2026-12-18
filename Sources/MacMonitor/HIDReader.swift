@@ -30,7 +30,44 @@ enum HIDReader: Sendable {
         // 同地址去重（ioreg 可能重复上报）
         var unique: [String: HIDDevice] = [:]
         for d in devices { unique[d.id] = d }
+
+        // 经典蓝牙（耳机、鼠标）不上报 BatteryPercent，但也要在卡片里现身，
+        // 电量格显示 “—”，并注明是「未上报」而不是「没读到」
+        let knownNames = Set(unique.values.map { $0.name })
+        for d in pairedConnected() where !knownNames.contains(d.name) {
+            unique[d.id] = d
+        }
         return Array(unique.values)
+    }
+
+    /// 已配对且当前连着的音频/外设类经典蓝牙设备（没电量的也返回，percent = nil）
+    static func pairedConnected() -> [HIDDevice] {
+        guard let paired = IOBluetoothDevice.pairedDevices() as? [IOBluetoothDevice] else { return [] }
+        var out: [HIDDevice] = []
+        for d in paired {
+            guard d.isConnected(), let addr = d.addressString else { continue }
+            let cod = d.classOfDevice
+            let major = (cod >> 8) & 0x1F          // 0x04 音频/视频, 0x05 外设
+            guard major == 0x04 || major == 0x05 else { continue }
+            let name = d.name ?? ""
+            guard !name.isEmpty else { continue }
+            let cat = guessCategory(name: name, major: major)
+            out.append(HIDDevice(id: addr.lowercased(), category: cat, name: name,
+                                 percent: nil, transport: "Bluetooth", statusFlags: 0))
+        }
+        return out
+    }
+
+    /// 名字里带关键词最靠谱；否则按 CoD 大类给个泛称
+    private static func guessCategory(name: String, major: UInt32) -> String {
+        let n = name.lowercased()
+        if n.contains("鼠标") || n.contains("mouse") { return "Mouse" }
+        if n.contains("键盘") || n.contains("keyboard") { return "Keyboard" }
+        if n.contains("耳机") || n.contains("headphone") || n.contains("airpods")
+            || n.contains("buds") || n.contains("earbud") || n.contains("headset") { return "Headphones" }
+        if n.contains("遥控") || n.contains("remote") { return "Remote" }
+        if n.contains("触控") || n.contains("trackpad") { return "Trackpad" }
+        return major == 0x04 ? "Headphones" : "Peripheral"
     }
 
     private static var nameCache: [String: String] = [:]
@@ -69,6 +106,8 @@ enum HIDReader: Sendable {
         case "Mouse": return "蓝牙鼠标"
         case "Trackpad": return "触控板"
         case "Remote": return "蓝牙遥控器"
+        case "Headphones": return "蓝牙耳机"
+        case "Peripheral": return "蓝牙外设"
         default: return "蓝牙外设"
         }
     }
@@ -79,6 +118,8 @@ enum HIDReader: Sendable {
         case "Mouse": return "computermouse"
         case "Trackpad": return "rectangle.and.hand.point.up.left"
         case "Remote": return "appletvremote.gen1"
+        case "Headphones": return "airpods"
+        case "Peripheral": return "computermouse"
         default: return "gamecontroller"
         }
     }
@@ -89,6 +130,8 @@ enum HIDReader: Sendable {
         case "Mouse": return "🖱️"
         case "Trackpad": return "🖐️"
         case "Remote": return "🎛️"
+        case "Headphones": return "🎧"
+        case "Peripheral": return "🔌"
         default: return "🔋"
         }
     }
