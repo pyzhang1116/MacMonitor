@@ -73,7 +73,7 @@ final class Collector: @unchecked Sendable {
             return Snapshot(sample: sample,
                             disks: disks,
                             volumes: VolumeReader.volumes(),
-                            devices: HIDReader.read() + BLEBattery.shared.snapshot(),
+                            devices: Self.mergeDevices(HIDReader.read() + BLEBattery.shared.snapshot()),
                             coreLoads: cpuUsage.perCore,
                             boardTemp: sensor.board,
                             memory: mem,
@@ -81,5 +81,18 @@ final class Collector: @unchecked Sendable {
                             topMem: procs.mem,
                             powerBreak: power)
         }
+    }
+
+    /// 同一台设备可能被 ioreg / IOBluetooth / BLE 各报一次：按名字合并，优先保留有电量的
+    static func mergeDevices(_ list: [HIDDevice]) -> [HIDDevice] {
+        var byName: [String: HIDDevice] = [:]
+        for d in list {
+            if let old = byName[d.name] {
+                if old.percent == nil, d.percent != nil { byName[d.name] = d }
+            } else {
+                byName[d.name] = d
+            }
+        }
+        return Array(byName.values)
     }
 }

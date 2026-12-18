@@ -34,23 +34,43 @@ enum HIDReader: Sendable {
         // 经典蓝牙（耳机、鼠标）不上报 BatteryPercent，但也要在卡片里现身，
         // 电量格显示 “—”，并注明是「未上报」而不是「没读到」
         let knownNames = Set(unique.values.map { $0.name })
-        for d in pairedConnected() where !knownNames.contains(d.name) {
+        let bleAddrs = bluetoothHIDAddresses(out)
+        for d in pairedConnected(bleAddresses: bleAddrs) where !knownNames.contains(d.name) {
             unique[d.id] = d
         }
         return Array(unique.values)
     }
 
-    /// 已配对且当前连着的音频/外设类经典蓝牙设备（没电量的也返回，percent = nil）
-    static func pairedConnected() -> [HIDDevice] {
+    /// ioreg 里 Transport 是蓝牙的 HID 设备地址集合（很多 BLE 鼠标 CoD=0x0，只能靠这个认亲）
+    private static func bluetoothHIDAddresses(_ dump: String) -> Set<String> {
+        var set: Set<String> = []
+        for block in dump.components(separatedBy: "\n+-o ") {
+            guard let t = value(block, key: "Transport"), t.contains("Bluetooth") else { continue }
+            guard let addr = value(block, key: "DeviceAddress") else { continue }
+            set.insert(addr.lowercased())
+        }
+        return set
+    }
+
+    /// 已配对且当前连着的音频/外设类设备（没电量的也返回，percent = nil）
+    static func pairedConnected(bleAddresses: Set<String> = []) -> [HIDDevice] {
         guard let paired = IOBluetoothDevice.pairedDevices() as? [IOBluetoothDevice] else { return [] }
         var out: [HIDDevice] = []
         for d in paired {
             guard d.isConnected(), let addr = d.addressString else { continue }
             let cod = d.classOfDevice
             let major = (cod >> 8) & 0x1F          // 0x04 音频/视频, 0x05 外设
-            guard major == 0x04 || major == 0x05 else { continue }
             let name = d.name ?? ""
             guard !name.isEmpty else { continue }
+            let lowName = name.lowercased()
+            let looksPeripheral = lowName.contains("mouse") || lowName.contains("鼠标")
+                || lowName.contains("keyboard") || lowName.contains("键盘")
+                || lowName.contains("headphone") || lowName.contains("耳机")
+                || lowName.contains("airpods") || lowName.contains("buds")
+                || lowName.contains("remote") || lowName.contains("遥控")
+            guard major == 0x04 || major == 0x05
+                    || bleAddresses.contains(addr.lowercased())
+                    || looksPeripheral else { continue }
             let cat = guessCategory(name: name, major: major)
             out.append(HIDDevice(id: addr.lowercased(), category: cat, name: name,
                                  percent: nil, transport: "Bluetooth", statusFlags: 0))

@@ -945,7 +945,7 @@ struct DetailView: View {
         // 遥控器只能从 BLE GATT 读电量，充电状态它不上报
         if d.category == "Remote" && d.percent != nil { return ("🔋 电池供电 · BLE 0x180F", .secondary) }
         // 经典蓝牙（老耳机、BT 鼠标）协议里没有 battery 特征，只能诚实标注
-        if d.percent == nil { return ("未上报电量 · 经典蓝牙无 Battery 特征", .secondary) }
+        if d.percent == nil { return ("设备不提供电量 · 系统蓝牙里也不显示", .secondary) }
         let wired = d.transport.lowercased() == "usb"
         let hasExternalPower = d.statusFlags != 0
         if wired || hasExternalPower {
@@ -984,7 +984,7 @@ struct DetailView: View {
                                 Text(chargeBadge(d).0)
                                     .font(.system(size: 9))
                                     .foregroundStyle(chargeBadge(d).1)
-                                if d.category != "Remote" {
+                                if d.category != "Remote" && d.percent != nil {
                                     Text("flags \(d.statusFlags)")
                                         .font(.system(size: 8))
                                         .foregroundStyle(.tertiary)

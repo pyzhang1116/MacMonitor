@@ -628,3 +628,21 @@ central state=5
 
 **已知读不到的**（要靠厂商私有协议，目前没做）：Logitech Unifying/Bolt 的 HID++、小米 2.4G 接收器、
 Sony/Bose 的 SPP 私有查询、AirPods 的 Apple 私有广播包。这几类只能在卡片上显示「未上报」。
+
+## 4.7（2026-12-18）蓝牙鼠标列出来 + 同名去重
+
+**现象**：连上 `BT5.3 MOUSE CH1` 后卡片里根本没有这只鼠标。
+
+**原因**：4.6 用 CoD（Class of Device）大类筛设备，但这只 BLE 鼠标上报的 **CoD = 0x0**（BLE HID 常见），
+`major == 0x04/0x05` 判断直接把它过滤掉了。同时它和遥控器都被 ioreg / IOBluetooth 各报一次，出现两行遥控器。
+
+**改法**：
+
+- 不再只靠 CoD：如果设备地址出现在 `ioreg` 里 `Transport` 含 `Bluetooth` 的 HID 节点中，或者名字里带
+  mouse/鼠标/keyboard/键盘/耳机/headphone/airpods/buds/remote/遥控，也算外设
+- `Collector.mergeDevices`：按**名字**合并多来源结果，同一台设备优先保留带电量的那条
+- 电量缺失时隐藏 `flags`，副标题改成「设备不提供电量 · 系统蓝牙里也不显示」
+
+**这只鼠标确实读不到电量**，不是 App 的锅：macOS 自己的「系统设置 → 蓝牙」里，`BT5.3 MOUSE CH1`
+后面也是空的（遥控器有 32%、键盘有 90%）。说明固件没实现 GATT Battery Service（0x180F），
+也没有 HID++/私有电池报文字段，系统层面就没有这个数，任何软件都拿不到。
