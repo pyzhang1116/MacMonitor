@@ -17,6 +17,9 @@ final class MonitorModel: ObservableObject {
     @Published var mediaKeysOn: Bool = UserDefaults.standard.bool(forKey: "mediaKeys.on") {
         didSet { UserDefaults.standard.set(mediaKeysOn, forKey: "mediaKeys.on"); applyMediaKeys() }
     }
+    /// 辅助功能是否真的生效（每次采样刷新，UI 靠它决定显示「已接管」还是「去授权」）
+    @Published private(set) var axTrusted: Bool = MediaKeys.trusted
+
     private let mediaKeys = MediaKeys()
     private var preMuteVolume: Int = 40
     private var volumeTask: DispatchWorkItem?
@@ -91,6 +94,7 @@ final class MonitorModel: ObservableObject {
     }
 
     func tick() {
+        if axTrusted != MediaKeys.trusted { axTrusted = MediaKeys.trusted }
         recheckMediaKeys()
         // 蓝牙外设（遥控器等）电量：首轮立刻扫，之后每 60 s 一次
         if bleLastRefresh == 0 || Date().timeIntervalSince1970 - bleLastRefresh > 60 {
@@ -277,6 +281,15 @@ final class MonitorModel: ObservableObject {
             mediaKeys.ensureEnabled()
         } else {
             applyMediaKeys(promptIfNeeded: false)
+        }
+    }
+
+    /// 授权/签名变了之后，重启自己让 TCC 重新评估
+    func relaunchApp() {
+        let cfg = NSWorkspace.OpenConfiguration()
+        cfg.createsNewApplicationInstance = true
+        NSWorkspace.shared.openApplication(at: Bundle.main.bundleURL, configuration: cfg) { _, _ in
+            DispatchQueue.main.async { NSApp.terminate(nil) }
         }
     }
 

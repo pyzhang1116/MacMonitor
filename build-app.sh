@@ -35,7 +35,7 @@ cat > "$APP/Contents/Info.plist" <<'PLIST'
   <key>CFBundleIconFile</key><string>AppIcon</string>
   <key>CFBundleIdentifier</key><string>local.macmonitor.app</string>
   <key>CFBundleVersion</key><string>2</string>
-  <key>CFBundleShortVersionString</key><string>4.7</string>
+  <key>CFBundleShortVersionString</key><string>4.8</string>
   <key>CFBundleExecutable</key><string>MacMonitor</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>LSUIElement</key><true/>
@@ -47,14 +47,21 @@ cat > "$APP/Contents/Info.plist" <<'PLIST'
 </plist>
 PLIST
 
-echo "==> ad-hoc 签名"
-# 固定签名身份：这样每次重建后「辅助功能」授权不会失效（adhoc 会每次都变）
+echo "==> 签名"
+# 注意：不要用 --deep。--deep 会把主 bundle 签成 ad-hoc（实测 Authority 变空），
+# 而 TCC（辅助功能/蓝牙）认的是 identifier + 证书 leaf，签名一变授权就失效。
 IDENTITY="MacMonitor Dev"
 if security find-identity -v -p codesigning 2>/dev/null | grep -q "$IDENTITY"; then
-  codesign --force --deep --sign "$IDENTITY" "$APP" 2>/dev/null || codesign --force --sign "$IDENTITY" "$APP"
+  for i in 1 2 3 4; do
+    codesign --force --sign "$IDENTITY" "$APP" && break
+    echo "签名重试 $i"; sleep 1
+  done
+  codesign -dvv "$APP" 2>&1 | grep -q "Authority=" || { echo "签名失败：没有证书链"; exit 1; }
 else
-  codesign --force --deep --sign - "$APP" 2>/dev/null || codesign --force --sign - "$APP"
+  echo "!! 找不到证书 MacMonitor Dev，退回 ad-hoc（辅助功能授权会失效）"
+  codesign --force --sign - "$APP"
 fi
+codesign -dvv "$APP" 2>&1 | grep -E "Authority|Identifier" || true
 
 echo "==> 完成：$(pwd)/$APP"
 du -sh "$APP"

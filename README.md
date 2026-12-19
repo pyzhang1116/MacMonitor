@@ -646,3 +646,23 @@ Sony/Bose 的 SPP 私有查询、AirPods 的 Apple 私有广播包。这几类�
 **这只鼠标确实读不到电量**，不是 App 的锅：macOS 自己的「系统设置 → 蓝牙」里，`BT5.3 MOUSE CH1`
 后面也是空的（遥控器有 32%、键盘有 90%）。说明固件没实现 GATT Battery Service（0x180F），
 也没有 HID++/私有电池报文字段，系统层面就没有这个数，任何软件都拿不到。
+
+## 4.8（2026-12-19）F10–F12 又失效的真凶：签名掉了
+
+现象：昨天还好的音量键，今天一按还是系统音量。
+
+排查链（都是实测，不是猜）：
+
+1. `mediakeys.log` 出现 `tapCreate 失败 trusted=false`，但系统设置 → 辅助功能里 MacMonitor 的开关是**蓝的**
+2. 用 `open -a`/launchd/Finder 三种方式启动，全是 `trusted=false`；只有从**我这条 shell**（父进程是豆包，豆包有辅助功能）直启才是 `trusted=true`
+   → 说明之前那些 “trusted=true” 是**继承了父进程的授权**，App 自己从来没有有效授权
+3. `codesign -dvv MacMonitor.app` 发现 **Authority 是空的**：build-app.sh 里的 `codesign --deep` 把主 bundle 签成了 ad-hoc
+4. TCC 记录的是 `identifier + certificate leaf`（`local.macmonitor.app` + `MacMonitor Dev`），ad-hoc 签名对不上 → 授权作废
+
+修法：
+
+- `build-app.sh` 去掉 `--deep`，改成 `codesign --force --sign "MacMonitor Dev" "$APP"`，并加 4 次重试
+- 签完立即校验 `Authority=`，没有就报错退出（避免再默默产出 ad-hoc 包）
+- App 内新增 `axTrusted` 实时状态：没授权时「显示器」卡显示橙色 `未授权 · 系统还在用电脑音量`，并给两个按钮：「去授权」「重开 App」
+
+**仍然需要你做一次**：辅助功能里那条是旧签名留下的死记录，要先删掉再重新添加（见回复里的三步）。

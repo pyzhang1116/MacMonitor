@@ -270,16 +270,24 @@ struct DetailView: View {
                         .font(.system(size: 10))
                     Spacer(minLength: 0)
                     if model.mediaKeysOn {
-                        if MediaKeys.trusted {
+                        if model.axTrusted {
                             Text("已接管 · 静音/减/加 6%")
                                 .font(.system(size: 9))
                                 .foregroundStyle(.green)
                         } else {
-                            Button("去授权辅助功能") {
-                                NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")!)
+                            HStack(spacing: 8) {
+                                Text("未授权 · 系统还在用电脑音量")
+                                    .font(.system(size: 9))
+                                    .foregroundStyle(.orange)
+                                Button("去授权") {
+                                    NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")!)
+                                }
+                                .buttonStyle(.link)
+                                .font(.system(size: 9))
+                                Button("重开 App") { model.relaunchApp() }
+                                    .buttonStyle(.link)
+                                    .font(.system(size: 9))
                             }
-                            .buttonStyle(.link)
-                            .font(.system(size: 9))
                         }
                     } else {
                         Text("默认由系统处理（对这台屏无效）")
