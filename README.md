@@ -666,3 +666,22 @@ Sony/Bose 的 SPP 私有查询、AirPods 的 Apple 私有广播包。这几类�
 - App 内新增 `axTrusted` 实时状态：没授权时「显示器」卡显示橙色 `未授权 · 系统还在用电脑音量`，并给两个按钮：「去授权」「重开 App」
 
 **仍然需要你做一次**：辅助功能里那条是旧签名留下的死记录，要先删掉再重新添加（见回复里的三步）。
+
+## 4.9（2026-12-19）换 bundle id 绕开失效的 TCC 记录
+
+4.8 把签名修好了（`Authority=MacMonitor Dev` 已确认），但辅助功能里那条 **旧记录仍然不认新代码**：
+开关是蓝的，`AXIsProcessTrusted()` 依然 false，`tccutil reset Accessibility local.macmonitor.app` 报
+`Failed to reset`，三种启动方式（launchd / Finder / open）全 false。
+
+原因：TCC 那条记录里存的是**当年 ad-hoc 版本的 csreq**，签名换成证书后 requirement 对不上，
+macOS 只在 UI 上留了个蓝色开关，实际判定永远 deny；而删记录需要用户手动点，脚本无权限。
+
+改法：**换 bundle id**（`local.macmonitor.app` → `com.pyzhang.macmonitor`），让 macOS 视为一个全新 App，
+重新弹授权框、写一条与当前签名匹配的记录。
+
+- `DefaultsMigration`：首次启动把旧域的 19 个键搬过来（采样间隔、折叠状态、显示器档位都在）
+- 「去授权」按钮现在会先调 `AXIsProcessTrustedWithOptions(prompt: true)`，弹出「MacMonitor 想要控制此电脑」，
+  这种方式写进去的 TCC 记录一定对得上当前签名，比手点“+”稳
+- LaunchAgent 的 label 仍是 `local.macmonitor.app`，不影响 TCC（TCC 认 bundle id，不认 label）
+
+**副作用**：蓝牙权限要再给一次（也是新 App 身份），遥控器电量会在授权后恢复。

@@ -1,5 +1,8 @@
 import AppKit
 
+// 换 bundle id 后 UserDefaults 会落到新域，把旧的配置搬过来（只搬一次）
+DefaultsMigration.runIfNeeded()
+
 let args = CommandLine.arguments
 if args.contains("--dump") {
     CLIDump.run()

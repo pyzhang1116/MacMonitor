@@ -33,9 +33,9 @@ cat > "$APP/Contents/Info.plist" <<'PLIST'
   <key>CFBundleName</key><string>MacMonitor</string>
   <key>CFBundleDisplayName</key><string>Mac 状态监控</string>
   <key>CFBundleIconFile</key><string>AppIcon</string>
-  <key>CFBundleIdentifier</key><string>local.macmonitor.app</string>
+  <key>CFBundleIdentifier</key><string>com.pyzhang.macmonitor</string>
   <key>CFBundleVersion</key><string>2</string>
-  <key>CFBundleShortVersionString</key><string>4.8</string>
+  <key>CFBundleShortVersionString</key><string>4.9</string>
   <key>CFBundleExecutable</key><string>MacMonitor</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>LSUIElement</key><true/>
@@ -56,6 +56,7 @@ if security find-identity -v -p codesigning 2>/dev/null | grep -q "$IDENTITY"; t
     codesign --force --sign "$IDENTITY" "$APP" && break
     echo "签名重试 $i"; sleep 1
   done
+  sleep 1
   codesign -dvv "$APP" 2>&1 | grep -q "Authority=" || { echo "签名失败：没有证书链"; exit 1; }
 else
   echo "!! 找不到证书 MacMonitor Dev，退回 ad-hoc（辅助功能授权会失效）"

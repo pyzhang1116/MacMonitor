@@ -284,6 +284,14 @@ final class MonitorModel: ObservableObject {
         }
     }
 
+    /// 弹系统授权框（macOS 会把当前 App 写进辅助功能列表，比手点“+”可靠）
+    func requestAccessibility() {
+        MediaKeys.requestTrust()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) {
+            NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")!)
+        }
+    }
+
     /// 授权/签名变了之后，重启自己让 TCC 重新评估
     func relaunchApp() {
         let cfg = NSWorkspace.OpenConfiguration()

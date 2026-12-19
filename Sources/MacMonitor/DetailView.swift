@@ -279,9 +279,7 @@ struct DetailView: View {
                                 Text("未授权 · 系统还在用电脑音量")
                                     .font(.system(size: 9))
                                     .foregroundStyle(.orange)
-                                Button("去授权") {
-                                    NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")!)
-                                }
+                                Button("去授权") { model.requestAccessibility() }
                                 .buttonStyle(.link)
                                 .font(.system(size: 9))
                                 Button("重开 App") { model.relaunchApp() }
